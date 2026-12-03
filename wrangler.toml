@@ -1,0 +1,27 @@
+name = "calorie-bot"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Mini App (папка public) отдаётся с того же адреса, что и бот
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# База данных дневника. database_id вставишь после команды `npx wrangler d1 create calorie-db`
+[[d1_databases]]
+binding = "DB"
+database_name = "calorie-db"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+
+[vars]
+# Твой часовой пояс: от него зависит, когда «начинается новый день»
+TIMEZONE = "Asia/Almaty"
+# Модель Gemini. Если Google её переименует, замени здесь на актуальную из AI Studio
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+# Секреты (НЕ писать сюда, добавляются командой `npx wrangler secret put ИМЯ`):
+#   BOT_TOKEN       токен от @BotFather
+#   GEMINI_API_KEY  ключ из Google AI Studio
+#   OWNER_ID        твой Telegram ID (бот пришлёт его, если написать ему до настройки)
+#   SETUP_KEY       любой длинный пароль из латинских букв и цифр, нужен для /setup

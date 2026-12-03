@@ -1,0 +1,6 @@
+# Для локального запуска (npm run dev). Скопируй в .dev.vars и впиши свои значения.
+# Файл .dev.vars нельзя никому отправлять и выкладывать на GitHub.
+BOT_TOKEN=токен_от_BotFather
+GEMINI_API_KEY=ключ_из_Google_AI_Studio
+OWNER_ID=твой_telegram_id
+SETUP_KEY=любой_длинный_пароль_латиницей

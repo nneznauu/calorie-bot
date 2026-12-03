@@ -1,0 +1,16 @@
+{
+  "name": "calorie-bot",
+  "version": "1.0.0",
+  "description": "Telegram-бот: считает калории и БЖУ по фото (Gemini) + Mini App «Дневник»",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute calorie-db --remote --file=schema.sql",
+    "db:init:local": "wrangler d1 execute calorie-db --local --file=schema.sql",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  },
+  "private": true
+}

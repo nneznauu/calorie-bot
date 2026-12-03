@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Дневник</title>
+<link rel="icon" href="data:,">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #161b2e;
+    --muted: #8b91a1;
+    --line: #e8eaee;
+    --green: #86be3c;
+    --blue: #3d8fe8;
+    --red: #ef5b4c;
+    --orange: #f4a24c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px; line-height: 1.3;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  .wrap { padding: 12px 16px 8px; max-width: 520px; margin: 0 auto; }
+
+  /* дата */
+  .datebar { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 14px; }
+  .datebar .title { text-align: center; }
+  .datebar .title b { font-size: 22px; font-weight: 700; display: block; }
+  .datebar .title span { font-size: 13px; color: var(--muted); }
+  .arrow { width: 44px; height: 44px; font-size: 26px; color: var(--muted); border-radius: 12px; }
+  .arrow:disabled { opacity: .25; cursor: default; }
+  .arrow:active:not(:disabled) { background: #e9ebef; }
+
+  .card { background: var(--card); border-radius: 20px; padding: 18px 18px; box-shadow: 0 1px 2px rgba(20,25,45,.03); }
+  h3.section { font-size: 17px; font-weight: 700; margin: 26px 4px 10px; }
+
+  /* кольцо */
+  .ring-row { display: flex; align-items: center; gap: 14px; }
+  .ring { position: relative; width: 128px; height: 128px; flex: none; }
+  .ring svg { width: 100%; height: 100%; display: block; }
+  .ring .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .mid b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+  .ring .mid span { font-size: 13px; color: var(--muted); margin-top: -2px; }
+  .legend { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 13px; }
+  .lg { display: flex; align-items: center; gap: 8px; }
+  .lg i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .lg .nm { flex: 1; font-size: 14.5px; color: #2b3148; }
+  .lg .vals { text-align: right; }
+  .lg .vals b { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .lg .vals small { display: block; font-size: 12.5px; color: var(--muted); }
+
+  .goal { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); width: 100%; text-align: left; display: block; }
+  .goal .row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); margin-bottom: 8px; }
+  .goal .row b { color: var(--text); font-weight: 600; }
+  .bar { height: 8px; background: #eceef2; border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--green); border-radius: 99px; transition: width .3s; }
+  .bar > div.over { background: var(--orange); }
+
+  /* серия */
+  .streak { display: flex; align-items: center; gap: 16px; }
+  .streak .fire { font-size: 34px; line-height: 1; }
+  .streak b { font-size: 17px; display: block; }
+  .streak span { font-size: 14.5px; color: var(--muted); }
+
+  .outline-btn {
+    display: block; width: 100%; margin-top: 12px; padding: 16px; text-align: center; font-weight: 600; font-size: 16px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  }
+  .outline-btn:active { background: #f0f2f5; }
+
+  /* приёмы пищи */
+  .meal { display: flex; align-items: center; gap: 14px; padding: 14px 16px; width: 100%; text-align: left; }
+  .meal + .meal { border-top: 1px solid var(--line); }
+  .meal:active { background: #f7f8fa; }
+  .meal .ico { width: 52px; height: 52px; border-radius: 14px; background: #f1f2f5; display: flex; align-items: center; justify-content: center; font-size: 26px; flex: none; }
+  .meal .info { flex: 1; min-width: 0; }
+  .meal .info b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meal .info small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+  .meal .kc { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .list { padding: 0; overflow: hidden; }
+  .empty { text-align: center; color: var(--muted); padding: 34px 20px; font-size: 15px; }
+  .empty .big { font-size: 38px; margin-bottom: 8px; }
+
+  /* нижняя навигация */
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; background: #fff;
+    border-top: 1px solid var(--line); padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #b3b8c4; font-size: 13px; font-weight: 500; padding: 4px 0; }
+  .tab svg { width: 32px; height: 32px; }
+  .tab.active { color: var(--green); }
+
+  /* статистика */
+  .seg { display: flex; background: #e8eaee; border-radius: 12px; padding: 3px; margin: 8px 0 14px; }
+  .seg button { flex: 1; padding: 9px 0; border-radius: 10px; font-weight: 600; font-size: 14.5px; color: #5c6275; }
+  .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(20,25,45,.1); }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart text { font-size: 10px; fill: var(--muted); }
+  .chart .bar-hit { cursor: pointer; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .kpi { background: var(--card); border-radius: 16px; padding: 14px 12px; text-align: center; }
+  .kpi b { font-size: 19px; display: block; font-weight: 700; }
+  .kpi small { color: var(--muted); font-size: 12.5px; }
+  .kpi i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .avg-main { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; }
+  .avg-main b { font-size: 28px; font-weight: 800; }
+  .avg-main span { color: var(--muted); font-size: 14px; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; margin-top: 12px; }
+
+  /* шторка */
+  .overlay { position: fixed; inset: 0; background: rgba(15,20,35,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; animation: fade .18s; }
+  .sheet {
+    background: #fff; width: 100%; max-width: 520px; border-radius: 24px 24px 0 0; padding: 10px 20px calc(22px + env(safe-area-inset-bottom));
+    max-height: 86vh; overflow-y: auto; animation: up .22s ease-out;
+  }
+  .sheet .grab { width: 40px; height: 4px; background: #dcdfe5; border-radius: 9px; margin: 0 auto 14px; }
+  .sheet h2 { margin: 0 0 4px; font-size: 21px; }
+  .sheet .sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 16px; }
+  .chip { background: var(--bg); border-radius: 14px; padding: 10px 6px; text-align: center; }
+  .chip b { display: block; font-size: 18px; }
+  .chip small { color: var(--muted); font-size: 12.5px; }
+  .items { margin: 0 0 14px; }
+  .items .it { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .items .it:last-child { border-bottom: 0; }
+  .items .it span { color: var(--muted); white-space: nowrap; }
+  .note { background: #fff8e6; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
+  .label { font-size: 13.5px; color: var(--muted); margin: 6px 0 8px; }
+  .portions { display: flex; gap: 8px; margin-bottom: 16px; }
+  .portions button { flex: 1; padding: 11px 0; border-radius: 12px; background: var(--bg); font-weight: 600; font-size: 15px; }
+  .portions button:active { background: #e4e7ec; }
+  .actions { display: flex; gap: 10px; }
+  .actions button { flex: 1; padding: 14px 6px; border-radius: 14px; font-weight: 600; font-size: 15px; background: var(--bg); }
+  .actions .danger { color: #d6402f; }
+  .primary { width: 100%; padding: 15px; border-radius: 14px; background: var(--green); color: #fff; font-weight: 700; font-size: 16px; margin-top: 14px; }
+  .field { width: 100%; padding: 14px; font-size: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); outline: none; }
+  .fav { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .fav:last-child { border-bottom: 0; }
+  .fav .add { flex: 1; min-width: 0; text-align: left; }
+  .fav .add b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fav .add small { color: var(--muted); font-size: 13px; }
+  .fav .kc { font-weight: 700; white-space: nowrap; }
+  .fav .rm { color: #b3b8c4; font-size: 18px; padding: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #1c2236; color: #fff; padding: 10px 16px; border-radius: 99px; font-size: 14px; z-index: 40; animation: fade .2s; white-space: nowrap; }
+  .msg { text-align: center; padding: 70px 24px; color: var(--muted); }
+  .msg b { display: block; color: var(--text); font-size: 18px; margin-bottom: 8px; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes up { from { transform: translateY(40px); opacity: .6 } to { transform: none; opacity: 1 } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs" hidden>
+  <button class="tab active" data-act="tab" data-tab="home">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14.5 16 5l11 9.5V26a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V14.5Z"/><path d="M12 27v-8h8v8"/></svg>
+    Домой
+  </button>
+  <button class="tab" data-act="tab" data-tab="stats">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="5" width="24" height="22" rx="3"/><path d="m8 21 5-6 4 3 6-8"/></svg>
+    Статистика
+  </button>
+</nav>
+<div id="sheet-root"></div>
+
+<script>
+(function () {
+  const TGW = window.Telegram && window.Telegram.WebApp;
+  const INIT = TGW ? TGW.initData : "";
+  try { TGW.ready(); TGW.expand(); TGW.setHeaderColor("#f4f5f7"); TGW.setBackgroundColor("#f4f5f7"); } catch (e) {}
+  const haptic = (t) => { try { TGW.HapticFeedback.impactOccurred(t || "light"); } catch (e) {} };
+
+  const state = { tab: "home", date: null, day: null, stats: null, range: 7, today: null };
+  const $app = document.getElementById("app");
+  const $tabs = document.getElementById("tabs");
+  const $sheet = document.getElementById("sheet-root");
+
+  /* ---------- утилиты ---------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k > 1 && k < 5 ? b : k === 1 ? a : c; };
+  const addDays = (s, n) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const toDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const fmtDay = (s) => toDate(s).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  const fmtShort = (s) => { const [, m, d] = s.split("-"); return `${+d}.${m}`; };
+  const wd = (s) => toDate(s).toLocaleDateString("ru-RU", { weekday: "short" });
+  const rel = (s) => {
+    if (s === state.today) return "Сегодня";
+    if (s === addDays(state.today, -1)) return "Вчера";
+    return toDate(s).toLocaleDateString("ru-RU", { weekday: "long" });
+  };
+  const r0 = (n) => Math.round(n);
+
+  function icon(name) {
+    const n = name.toLowerCase();
+    const map = [
+      [/яйц|омлет|яичн/, "🥚"], [/суп|борщ|бульон/, "🍲"], [/салат/, "🥗"], [/кофе|капучино|латте/, "☕"], [/чай/, "🍵"],
+      [/тост|хлеб|бутерброд|сэндвич/, "🥪"], [/кур|грудк|индейк|крыл/, "🍗"], [/рыб|лосос|тунец|форел|сёмг|семг|креветк/, "🐟"],
+      [/макарон|паста|спагетти/, "🍝"], [/рис|плов|гречк|каша|овсян/, "🍚"], [/стейк|говяд|свинин|котлет|мяс|шашлык/, "🥩"],
+      [/пицц/, "🍕"], [/бургер/, "🍔"], [/картофел|картошк|фри/, "🥔"], [/яблок/, "🍎"], [/банан/, "🍌"],
+      [/торт|пирог|печень|десерт|шоколад|конфет|пирожн|круассан|булочк/, "🍰"], [/мороженое/, "🍦"],
+      [/йогурт|творог|молок|кефир|сыр/, "🥛"], [/фрукт|ягод|апельсин|мандарин|виноград/, "🍓"], [/суши|ролл/, "🍣"],
+      [/сок|напиток|кола|лимонад/, "🥤"], [/орех|миндал/, "🥜"],
+    ];
+    for (const [re, e] of map) if (re.test(n)) return e;
+    return "🍽";
+  }
+
+  function toast(t) {
+    const el = document.createElement("div");
+    el.className = "toast"; el.textContent = t;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1800);
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      ...opts,
+      headers: { "content-type": "application/json", "x-telegram-init-data": INIT, ...(opts.headers || {}) },
+    });
+    if (res.status === 401 || res.status === 403) throw new Error("auth");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Ошибка " + res.status);
+    return data;
+  }
+
+  /* ---------- загрузка ---------- */
+  async function loadDay(date) {
+    const q = date ? "?date=" + date : "";
+    const d = await api("/api/day" + q);
+    state.day = d; state.date = d.date; state.today = d.today;
+  }
+  async function loadStats() { state.stats = await api("/api/stats?days=" + state.range); }
+
+  async function refresh() {
+    try {
+      if (state.tab === "home") await loadDay(state.date);
+      else { await loadStats(); if (!state.today) await loadDay(); }
+      render();
+    } catch (e) { fail(e); }
+  }
+
+  function fail(e) {
+    $tabs.hidden = true;
+    $app.innerHTML = e.message === "auth"
+      ? `<div class="msg"><b>Нет доступа</b>Открой дневник кнопкой «Дневник» в чате с ботом. Если ты и так там, отправь боту /start и открой заново.</div>`
+      : `<div class="msg"><b>Что-то пошло не так</b>${esc(e.message)}<br><br><button class="outline-btn" data-act="retry">Повторить</button></div>`;
+  }
+
+  /* ---------- главный экран ---------- */
+  function ringSvg(pk, ck, fk) {
+    const sum = pk + ck + fk, R = 56, C = 2 * Math.PI * R, gap = 3;
+    if (!sum) return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" fill="none" stroke="#eceef2" stroke-width="15"/></svg>`;
+    let off = 0, out = "";
+    [[pk, "var(--blue)"], [ck, "var(--red)"], [fk, "var(--orange)"]].forEach(([v, col]) => {
+      const len = Math.max(0, (v / sum) * C - gap);
+      if (v > 0) out += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${col}" stroke-width="15" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
+      off += (v / sum) * C;
+    });
+    return `<svg viewBox="0 0 140 140">${out}</svg>`;
+  }
+
+  function renderHome() {
+    const d = state.day;
+    if (!d) return `<div class="msg">Загрузка…</div>`;
+    const t = d.totals;
+    const pk = t.protein * 4, ck = t.carbs * 4, fk = t.fat * 9, sum = pk + ck + fk;
+    const pct = (v) => (sum ? Math.round((v / sum) * 100) : 0);
+    const over = t.kcal > d.goal;
+    const left = d.goal - t.kcal;
+    const canNext = d.date < state.today;
+
+    const streakTitle = d.streak > 0 ? `${d.streak} ${plural(d.streak, "день", "дня", "дней")} подряд` : "Начни серию";
+    const streakSub = d.loggedToday ? "Не прерывай серию завтра" : d.streak > 0 ? "Добавь запись сегодня, чтобы не прервать серию" : "Пришли боту фото еды";
+
+    const meals = d.meals.length
+      ? `<div class="card list">${d.meals.map((m) => `
+          <button class="meal" data-act="meal" data-id="${m.id}">
+            <div class="ico">${icon(m.name)}</div>
+            <div class="info"><b>${esc(m.name)}</b><small>Б ${r0(m.protein)} · Ж ${r0(m.fat)} · У ${r0(m.carbs)}${m.time ? " · " + m.time : ""}</small></div>
+            <div class="kc">${r0(m.kcal)} ккал</div>
+          </button>`).join("")}</div>`
+      : `<div class="card empty"><div class="big">📸</div>В этот день записей нет.<br>Отправь боту фото еды или опиши её словами.</div>`;
+
+    return `<div class="wrap">
+      <div class="datebar">
+        <button class="arrow" data-act="prev">‹</button>
+        <div class="title"><b>${fmtDay(d.date)}</b><span>${rel(d.date)}</span></div>
+        <button class="arrow" data-act="next" ${canNext ? "" : "disabled"}>›</button>
+      </div>
+
+      <div class="card">
+        <div class="ring-row">
+          <div class="ring">${ringSvg(pk, ck, fk)}<div class="mid"><b>${r0(t.kcal)}</b><span>ккал</span></div></div>
+          <div class="legend">
+            <div class="lg"><i style="background:var(--blue)"></i><span class="nm">Белки</span><span class="vals"><b>${r0(t.protein)} г (${pct(pk)}%)</b><small>${r0(pk)} ккал</small></span></div>
+            <div class="lg"><i style="background:var(--red)"></i><span class="nm">Углеводы</span><span class="vals"><b>${r0(t.carbs)} г (${pct(ck)}%)</b><small>${r0(ck)} ккал</small></span></div>
+            <div class="lg"><i style="background:var(--orange)"></i><span class="nm">Жиры</span><span class="vals"><b>${r0(t.fat)} г (${pct(fk)}%)</b><small>${r0(fk)} ккал</small></span></div>
+          </div>
+        </div>
+        <button class="goal" data-act="goal">
+          <div class="row"><span>Цель <b>${d.goal} ккал</b></span><span>${over ? `Превышение <b>${-left}</b>` : `Осталось <b>${left}</b>`}</span></div>
+          <div class="bar"><div class="${over ? "over" : ""}" style="width:${Math.min(100, (t.kcal / d.goal) * 100)}%"></div></div>
+        </button>
+      </div>
+
+      <h3 class="section">Ведение дневника</h3>
+      <div class="card streak"><div class="fire">🔥</div><div><b>${streakTitle}</b><span>${streakSub}</span></div></div>
+      <button class="outline-btn" data-act="favs">+ Добавить из избранного</button>
+
+      <h3 class="section">Приёмы пищи</h3>
+      ${meals}
+    </div>`;
+  }
+
+  /* ---------- статистика ---------- */
+  function chartSvg(days, goal) {
+    const W = 340, H = 180, pl = 34, pr = 6, pt = 10, pb = 24;
+    const maxV = Math.max(goal * 1.15, ...days.map((d) => d.kcal)) * 1.05;
+    const step = maxV > 4000 ? 1000 : 500;
+    const top = Math.ceil(maxV / step) * step;
+    const y = (v) => pt + (H - pt - pb) * (1 - v / top);
+    const bw = (W - pl - pr) / days.length, barW = Math.max(3, bw * 0.62);
+    let g = "";
+    for (let v = 0; v <= top; v += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="#eceef2"/><text x="${pl - 5}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+    let bars = "", labels = "";
+    days.forEach((d, i) => {
+      const x = pl + i * bw + (bw - barW) / 2;
+      const h = Math.max(d.kcal ? 2 : 0, (H - pt - pb) * (d.kcal / top));
+      const col = d.kcal > goal * 1.1 ? "var(--orange)" : "var(--green)";
+      bars += `<g class="bar-hit" data-act="goto" data-date="${d.date}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent"/>${d.kcal ? `<rect x="${x}" y="${y(0) - h}" width="${barW}" height="${h}" rx="3" fill="${col}"/>` : `<rect x="${x}" y="${y(0) - 2}" width="${barW}" height="2" rx="1" fill="#e1e4ea"/>`}</g>`;
+      const show = days.length <= 7 || i % 5 === 0 || i === days.length - 1;
+      if (show && !(days.length > 7 && i === days.length - 2)) labels += `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle">${days.length <= 7 ? wd(d.date) : fmtShort(d.date)}</text>`;
+    });
+    const gy = y(goal);
+    return `<svg viewBox="0 0 ${W} ${H}">${g}${bars}<line x1="${pl}" x2="${W - pr}" y1="${gy}" y2="${gy}" stroke="var(--text)" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>${labels}</svg>`;
+  }
+
+  function renderStats() {
+    const s = state.stats;
+    if (!s) return `<div class="msg">Загрузка…</div>`;
+    return `<div class="wrap">
+      <div class="datebar"><span style="width:44px"></span><div class="title"><b>Статистика</b></div><span style="width:44px"></span></div>
+      <div class="seg">
+        <button data-act="range" data-n="7" class="${state.range === 7 ? "on" : ""}">7 дней</button>
+        <button data-act="range" data-n="30" class="${state.range === 30 ? "on" : ""}">30 дней</button>
+      </div>
+      <div class="card chart">${chartSvg(s.days, s.goal)}
+        <div class="hint" style="margin-top:4px">Пунктир: цель ${s.goal} ккал. Нажми на столбец, чтобы открыть день.</div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="avg-main"><span>В среднем за день</span><b>${s.avg.kcal} ккал</b></div>
+        <div class="kpis" style="margin-top:14px">
+          <div class="kpi"><b>${s.avg.protein} г</b><small><i style="background:var(--blue)"></i>Белки</small></div>
+          <div class="kpi"><b>${s.avg.carbs} г</b><small><i style="background:var(--red)"></i>Углеводы</small></div>
+          <div class="kpi"><b>${s.avg.fat} г</b><small><i style="background:var(--orange)"></i>Жиры</small></div>
+        </div>
+      </div>
+      <div class="hint">Дней с записями: ${s.loggedDays} из ${s.days.length}. Среднее считается только по ним.</div>
+    </div>`;
+  }
+
+  function render() {
+    $tabs.hidden = false;
+    $tabs.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+    $app.innerHTML = state.tab === "home" ? renderHome() : renderStats();
+  }
+
+  /* ---------- шторки ---------- */
+  function openSheet(html) {
+    $sheet.innerHTML = `<div class="overlay" data-act="close-overlay"><div class="sheet" data-stop="1"><div class="grab"></div>${html}</div></div>`;
+  }
+  function closeSheet() { $sheet.innerHTML = ""; }
+
+  function openMeal(id) {
+    const m = state.day.meals.find((x) => x.id === id);
+    if (!m) return;
+    const items = m.items.length > 1
+      ? `<div class="items">${m.items.map((i) => `<div class="it"><div>${esc(i.name)}</div><span>${i.grams} г · ${i.kcal} ккал</span></div>`).join("")}</div>` : "";
+    openSheet(`
+      <h2>${esc(m.name)}</h2>
+      <div class="sub">${r0(m.kcal)} ккал · ${r0(m.grams)} г${m.time ? " · " + m.time : ""}</div>
+      <div class="chips">
+        <div class="chip"><b>${r0(m.protein)} г</b><small>Белки</small></div>
+        <div class="chip"><b>${r0(m.carbs)} г</b><small>Углеводы</small></div>
+        <div class="chip"><b>${r0(m.fat)} г</b><small>Жиры</small></div>
+      </div>
+      ${items}
+      ${m.note ? `<div class="note">💡 ${esc(m.note)}</div>` : ""}
+      <div class="label">Изменить порцию</div>
+      <div class="portions">
+        ${[0.5, 0.75, 1.25, 1.5, 2].map((f) => `<button data-act="portion" data-id="${m.id}" data-f="${f}">×${String(f).replace(".", ",")}</button>`).join("")}
+      </div>
+      <div class="actions">
+        <button data-act="fav-add" data-id="${m.id}">⭐ В избранное</button>
+        <button class="danger" data-act="del" data-id="${m.id}">🗑 Удалить</button>
+      </div>`);
+  }
+
+  async function openFavs() {
+    openSheet(`<h2>Избранное</h2><div class="sub">Нажми на блюдо, чтобы добавить его на ${fmtDay(state.date)}</div><div id="favlist" class="msg" style="padding:30px 0">Загрузка…</div>`);
+    try {
+      const { favorites } = await api("/api/favorites");
+      const el = document.getElementById("favlist");
+      if (!el) return;
+      el.className = ""; el.style.padding = "0";
+      el.innerHTML = favorites.length
+        ? favorites.map((f) => `<div class="fav">
+            <button class="add" data-act="fav-use" data-id="${f.id}"><b>${icon(f.name)} ${esc(f.name)}</b><small>Б ${r0(f.protein)} · Ж ${r0(f.fat)} · У ${r0(f.carbs)}</small></button>
+            <div class="kc">${f.kcal} ккал</div>
+            <button class="rm" data-act="fav-rm" data-id="${f.id}" aria-label="Убрать">✕</button></div>`).join("")
+        : `<div class="empty"><div class="big">⭐</div>Пока пусто. Нажми «⭐ В избранное» в карточке блюда или под ответом бота.</div>`;
+    } catch (e) { toast(e.message); }
+  }
+
+  function openGoal() {
+    openSheet(`<h2>Дневная цель</h2><div class="sub">Сколько ккал в день ты хочешь съедать</div>
+      <input id="goalInput" class="field" type="number" inputmode="numeric" min="800" max="6000" value="${state.day.goal}">
+      <button class="primary" data-act="goal-save">Сохранить</button>`);
+    setTimeout(() => { const i = document.getElementById("goalInput"); if (i) { i.focus(); i.select(); } }, 250);
+  }
+
+  /* ---------- действия ---------- */
+  document.addEventListener("click", async (ev) => {
+    const el = ev.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.dataset.act, id = Number(el.dataset.id);
+    if (act === "close-overlay") { if (ev.target === el) closeSheet(); return; }
+    try {
+      if (act === "tab") { state.tab = el.dataset.tab; haptic(); await refresh(); window.scrollTo(0, 0); }
+      else if (act === "retry") await refresh();
+      else if (act === "prev") { state.date = addDays(state.date, -1); haptic(); await loadDay(state.date); render(); }
+      else if (act === "next") { if (state.date < state.today) { state.date = addDays(state.date, 1); haptic(); await loadDay(state.date); render(); } }
+      else if (act === "range") { state.range = Number(el.dataset.n); await loadStats(); render(); }
+      else if (act === "goto") { state.tab = "home"; state.date = el.dataset.date; await refresh(); window.scrollTo(0, 0); }
+      else if (act === "meal") { haptic(); openMeal(id); }
+      else if (act === "portion") {
+        await api("/api/meal/" + id, { method: "PATCH", body: JSON.stringify({ factor: Number(el.dataset.f) }) });
+        closeSheet(); await loadDay(state.date); render(); toast("Порция изменена");
+      }
+      else if (act === "del") {
+        if (el.dataset.sure !== "1") { el.dataset.sure = "1"; el.textContent = "Точно удалить?"; return; }
+        await api("/api/meal/" + id, { method: "DELETE" });
+        closeSheet(); await loadDay(state.date); render(); toast("Удалено");
+      }
+      else if (act === "fav-add") {
+        const r = await api("/api/favorites", { method: "POST", body: JSON.stringify({ meal_id: id }) });
+        toast(r.already ? "Уже в избранном ⭐" : "Добавлено в избранное ⭐");
+      }
+      else if (act === "favs") { haptic(); await openFavs(); }
+      else if (act === "fav-use") {
+        await api(`/api/favorites/${id}/add`, { method: "POST", body: JSON.stringify({ date: state.date }) });
+        closeSheet(); await loadDay(state.date); render(); toast("Добавлено");
+      }
+      else if (act === "fav-rm") { await api("/api/favorites/" + id, { method: "DELETE" }); await openFavs(); }
+      else if (act === "goal") openGoal();
+      else if (act === "goal-save") {
+        const v = Number(document.getElementById("goalInput").value);
+        await api("/api/goal", { method: "PUT", body: JSON.stringify({ kcal: v }) });
+        closeSheet(); await loadDay(state.date); render(); toast("Цель сохранена");
+      }
+    } catch (e) {
+      if (e.message === "auth") fail(e); else toast(e.message);
+    }
+  });
+
+  if (!INIT) {
+    fail(new Error("auth"));
+  } else {
+    refresh();
+  }
+})();
+</script>
+</body>
+</html>
